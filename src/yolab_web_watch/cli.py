@@ -6,7 +6,7 @@ import argparse
 import json
 import logging
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import datetime
 from pathlib import Path
 from typing import TextIO
@@ -16,7 +16,6 @@ from yolab_web_watch.config import ConfigError, LoadedConfig, config_warnings, l
 from yolab_web_watch.diff import DiffResult, compare
 from yolab_web_watch.export import to_csv, to_json
 from yolab_web_watch.notify import change_lines
-from yolab_web_watch.parse import display_key
 from yolab_web_watch.redact import RedactingFilter
 from yolab_web_watch.runner import SourceOutcome, run
 from yolab_web_watch.store import Snapshot, Store
@@ -72,10 +71,10 @@ def _note(o: SourceOutcome) -> str:
     return f"{len(o.warnings)} warning(s)" if o.warnings else ""
 
 
-def print_run(
-    outcomes: list[SourceOutcome], loaded: LoadedConfig, send: bool, out: TextIO
-) -> None:
-    out.write(f"yolab-web-watch {__version__} · config {loaded.path.name} · db {loaded.db_path}\n\n")
+def print_run(outcomes: list[SourceOutcome], loaded: LoadedConfig, send: bool, out: TextIO) -> None:
+    out.write(
+        f"yolab-web-watch {__version__} · config {loaded.path.name} · db {loaded.db_path}\n\n"
+    )
     rows = [["SOURCE", "STATUS", "PAGES", "RECORDS", "+ADD", "-DEL", "~CHG", "NOTE"]]
     for o in outcomes:
         pages = "-" if o.status in ("skipped", "failed") else str(o.pages)
@@ -295,7 +294,9 @@ def cmd_validate(args: argparse.Namespace, loaded: LoadedConfig, out: TextIO) ->
         )
     _table(rows, out)
     notify = cfg.notify
-    channels = [n for n, on in (("discord", notify.discord.enabled), ("line", notify.line.enabled)) if on]
+    channels = [
+        n for n, on in (("discord", notify.discord.enabled), ("line", notify.line.enabled)) if on
+    ]
     out.write(
         "\nnotifications: "
         + (", ".join(channels) if channels else "none enabled")
@@ -356,18 +357,29 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _stdout() -> TextIO:
+    stream: TextIO = sys.stdout
+    reconfigure: Callable[..., None] | None = getattr(stream, "reconfigure", None)
+    if reconfigure is not None:
+        # A redirected stdout on Windows may be cp1252/cp950; never crash on a
+        # character it cannot encode.
+        reconfigure(errors="replace")
+    return stream
+
+
 def main(argv: Sequence[str] | None = None, out: TextIO | None = None) -> int:
-    out = out or sys.stdout
-    if hasattr(out, "reconfigure"):
-        # A redirected stdout on Windows may be cp1252/cp950; never crash on
-        # a character it cannot encode.
-        out.reconfigure(errors="replace")
+    if out is None:
+        out = _stdout()
     args = build_parser().parse_args(argv)
     setup_logging(args.verbose)
     if args.command == "demo":
         from yolab_web_watch.demo import run_demo
 
-        return run_demo(Path(args.workdir), out=out)
+        try:
+            return run_demo(Path(args.workdir), out=out)
+        except ConfigError as exc:
+            sys.stderr.write(f"error: {exc}\n")
+            return EXIT_USAGE
     try:
         loaded = load_config(args.config)
         return int(args.func(args, loaded, out))

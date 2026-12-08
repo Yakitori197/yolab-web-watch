@@ -88,9 +88,12 @@ class NetworkPolicy:
         except ValueError as exc:
             raise BlockedAddressError(f"invalid port in {url!r}") from exc
 
+        addresses: list[IPAddress]
         try:
             addresses = [ipaddress.ip_address(host)]
         except ValueError:
+            addresses = []
+        if not addresses:
             try:
                 resolved = await self._resolver(host, port)
             except OSError as exc:

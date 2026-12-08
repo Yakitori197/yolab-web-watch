@@ -29,9 +29,9 @@ class Change:
 
 @dataclass
 class DiffResult:
-    added: list[Change] = field(default_factory=list)
-    removed: list[Change] = field(default_factory=list)
-    changed: list[Change] = field(default_factory=list)
+    added: list[Change] = field(default_factory=list[Change])
+    removed: list[Change] = field(default_factory=list[Change])
+    changed: list[Change] = field(default_factory=list[Change])
 
     @property
     def total(self) -> int:

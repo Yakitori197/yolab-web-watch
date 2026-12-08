@@ -303,9 +303,11 @@ class Fetcher:
                 raise FetchError(f"{url}: {error} (gave up after {attempt} attempts)")
             if delay is None:
                 base = self.settings.backoff_base_s * (2 ** (attempt - 1))
-                delay = base + self._rng.uniform(0, base / 2)
-            log.info("%s: %s, retry %d in %.1fs", url, error, attempt, delay)
-            await self._sleep(delay)
+                wait = base + self._rng.uniform(0, base / 2)
+            else:
+                wait = delay
+            log.info("%s: %s, retry %d in %.1fs", url, error, attempt, wait)
+            await self._sleep(wait)
 
     async def _send(self, url: str, headers: dict[str, str], max_bytes: int) -> _Response:
         async with self._client.stream("GET", url, headers=headers) as response:

@@ -122,7 +122,7 @@ class DiscordSpec(_Model):
 
 class LineSpec(_Model):
     enabled: bool = False
-    token_env: str = "YWW_LINE_TOKEN"
+    token_env: str = "YWW_LINE_TOKEN"  # noqa: S105 - a variable name, not a secret
     to_env: str = "YWW_LINE_TO"
 
     @field_validator("token_env", "to_env")

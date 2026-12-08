@@ -34,10 +34,10 @@ class SourceOutcome:
     records: int = 0
     snapshot_id: int | None = None
     diff: DiffResult | None = None
-    warnings: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list[str])
     next_due: datetime | None = None
     message: str | None = None
-    deliveries: list[Delivery] = field(default_factory=list)
+    deliveries: list[Delivery] = field(default_factory=list[Delivery])
 
     @property
     def failed(self) -> bool:

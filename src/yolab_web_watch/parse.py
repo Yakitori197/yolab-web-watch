@@ -29,7 +29,7 @@ class ParseError(Exception):
 class PageResult:
     records: list[Record]
     next_url: str | None
-    warnings: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list[str])
 
 
 def text_of(tag: Tag) -> str:
@@ -139,5 +139,6 @@ def display_key(key: str) -> str:
     except ValueError:
         return key
     if isinstance(values, list):
-        return " / ".join("" if v is None else str(v) for v in values)
+        items: list[object] = values  # pyright: ignore[reportUnknownVariableType]
+        return " / ".join("" if v is None else str(v) for v in items)
     return key  # pragma: no cover - keys are always JSON lists

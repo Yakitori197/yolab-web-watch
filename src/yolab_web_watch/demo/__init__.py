@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import TextIO
 
 from yolab_web_watch.cli import print_run
-from yolab_web_watch.config import load_config
+from yolab_web_watch.config import LoadedConfig, load_config
 from yolab_web_watch.demo.server import DemoServer
 from yolab_web_watch.fetch.http import FetchError
 from yolab_web_watch.runner import build_fetcher, run
@@ -77,10 +77,7 @@ def run_demo(workdir: Path, out: TextIO) -> int:
     return 1 if failed else 0
 
 
-async def _try_admin(loaded: object, store: Store, base_url: str) -> str:
-    from yolab_web_watch.config import LoadedConfig
-
-    assert isinstance(loaded, LoadedConfig)
+async def _try_admin(loaded: LoadedConfig, store: Store, base_url: str) -> str:
     async with build_fetcher(loaded.config, store) as fetcher:
         try:
             await fetcher.fetch(base_url + "/admin.html")

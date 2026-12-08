@@ -21,15 +21,15 @@ _TYPES = {
 
 
 class _Handler(BaseHTTPRequestHandler):
-    server: DemoServer
-
-    def log_message(self, format: str, *args: object) -> None:  # noqa: A002
+    def log_message(self, format: str, *args: object) -> None:
         """Silence the default stderr access log."""
 
-    def do_GET(self) -> None:  # noqa: N802 - http.server API
-        self.server.requests.append(f"GET {self.path}")
+    def do_GET(self) -> None:
+        server = self.server
+        assert isinstance(server, DemoServer)  # noqa: S101 - narrowing for the type checker
+        server.requests.append(f"GET {self.path}")
         name = urlsplit(self.path).path.lstrip("/") or "index.html"
-        files = {p.name: p for p in self.server.stage_dir.iterdir() if p.is_file()}
+        files = {p.name: p for p in server.stage_dir.iterdir() if p.is_file()}
         path = files.get(name)
         if path is None:
             self.send_error(404)

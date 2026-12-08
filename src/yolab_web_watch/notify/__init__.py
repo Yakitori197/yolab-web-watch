@@ -63,9 +63,7 @@ def _label(source: SourceSpec, name: str) -> str:
 def change_lines(diff: DiffResult, source: SourceSpec) -> list[str]:
     lines: list[str] = []
     for change in diff.changed:
-        parts = [
-            f"{_label(source, f.field)} {_fmt(f.old)} → {_fmt(f.new)}" for f in change.fields
-        ]
+        parts = [f"{_label(source, f.field)} {_fmt(f.old)} → {_fmt(f.new)}" for f in change.fields]
         lines.append(f"~ {_title(change, source)}：" + "，".join(parts))
     for change in diff.added:
         lines.append(f"+ {_title(change, source)}" + _summary(change, source))
@@ -145,7 +143,7 @@ class Notifier:
             redactor.add(self._env.get(name))
 
     def _secret_envs(self) -> list[str]:
-        names = []
+        names: list[str] = []
         if self.spec.discord.enabled:
             names.append(self.spec.discord.webhook_env)
         if self.spec.line.enabled:
@@ -167,13 +165,10 @@ class Notifier:
             return [Delivery("console", "dry-run")]
         if not self.channels():
             return [Delivery("console", "skipped", "no channel enabled in notify config")]
-        results = []
+        results: list[Delivery] = []
         for channel in self.channels():
             try:
-                if channel == "discord":
-                    count = self._discord(message)
-                else:
-                    count = self._line(message)
+                count = self._discord(message) if channel == "discord" else self._line(message)
                 results.append(Delivery(channel, "sent", f"{count} message(s)"))
             except NotifyError as exc:
                 detail = self._redact(str(exc))
@@ -205,7 +200,10 @@ class Notifier:
         with self._client() as client:
             for chunk in chunks:
                 # allowed_mentions: scraped text must not be able to ping @everyone.
-                payload = {"content": chunk, "allowed_mentions": {"parse": []}}
+                payload: dict[str, object] = {
+                    "content": chunk,
+                    "allowed_mentions": {"parse": []},
+                }
                 try:
                     response = client.post(url, json=payload)
                 except httpx.HTTPError as exc:

@@ -87,6 +87,10 @@ class Store:
         self.conn = sqlite3.connect(str(path), timeout=30)
         self.conn.row_factory = sqlite3.Row
         self.conn.execute("PRAGMA foreign_keys = ON")
+        if str(path) != ":memory:":
+            # WAL + NORMAL: far fewer fsyncs per run, still crash-safe.
+            self.conn.execute("PRAGMA journal_mode = WAL")
+            self.conn.execute("PRAGMA synchronous = NORMAL")
         self.conn.executescript(SCHEMA)
 
     def close(self) -> None:
@@ -127,7 +131,8 @@ class Store:
                 ),
             )
             snapshot_id = cur.lastrowid
-            assert snapshot_id is not None
+            if snapshot_id is None:  # pragma: no cover - sqlite always sets it
+                raise RuntimeError("snapshot insert returned no id")
             self.conn.executemany(
                 "INSERT INTO records (snapshot_id, key, data) VALUES (?,?,?)",
                 [
@@ -138,12 +143,10 @@ class Store:
         return snapshot_id
 
     def _snapshot(self, row: sqlite3.Row) -> Snapshot:
-        created = _dt(row["created_at"])
-        assert created is not None
         return Snapshot(
             id=row["id"],
             source=row["source"],
-            created_at=created,
+            created_at=datetime.fromisoformat(row["created_at"]),
             fields=json.loads(row["fields"]),
             record_count=row["record_count"],
             pages=row["pages"],

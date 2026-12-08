@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import time
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
 
 Clock = Callable[[], float]
@@ -32,7 +32,7 @@ class HostLimiter:
         self.min_interval = max(self.min_interval, min_interval)
 
     @asynccontextmanager
-    async def slot(self) -> AsyncIterator[None]:
+    async def slot(self) -> AsyncGenerator[None]:
         async with self._semaphore:
             async with self._lock:
                 now = self._clock()
