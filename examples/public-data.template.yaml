@@ -1,0 +1,28 @@
+# 公開資料來源範本（選用，非必要）
+#
+# 本檔是「範本」，網址與 selector 都是佔位符，尚未對任何真實網站驗證。
+# 使用前請：
+#   1. 選擇明確允許自動擷取的公開資料頁面（例如政府開放資料平台的 HTML 清單頁），
+#      並閱讀該網站的服務條款與 robots.txt；
+#   2. 若網站另有 API 或可下載的 CSV/JSON，優先使用官方管道，不要擷取網頁；
+#   3. 依頁面實際結構修改 items 與 fields，先跑 validate-config 再 run；
+#   4. 維持保守的速率（預設每 2 秒 1 個請求）與至少 1 天的間隔。
+#
+# Demo 與測試完全不需要本檔；離線示範請用 `yolab-web-watch demo`。
+
+version: 1
+storage:
+  path: .yww/public.db
+sources:
+  - name: open-data-list
+    url: https://data.example.gov/datasets?page=1   # 請換成實際允許擷取的頁面
+    interval: 1d
+    items: "table.datasets tbody tr"
+    key: [id]
+    title_field: title
+    fields:
+      id:      { selector: "td.id", required: true, label: 編號 }
+      title:   { selector: "td.title", label: 資料集 }
+      updated: { selector: "td.updated", label: 更新日期 }
+    next_page: "a[rel=next]"
+    max_pages: 2

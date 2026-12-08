@@ -1,0 +1,70 @@
+# yolab-web-watch 設定範例（複製成 yww.yaml 後修改）
+#
+# 使用前請先確認：
+#   1. 目標網站的服務條款允許自動擷取；
+#   2. robots.txt 沒有禁止你要擷取的路徑（本工具預設會檢查並遵守）；
+#   3. 擷取內容不包含個人資料。
+# 檢查設定：yolab-web-watch -c yww.yaml validate-config
+
+version: 1
+
+user_agent:
+  # 送出的 User-Agent 會是 "yolab-web-watch/<版本> (+contact_url)"。
+  # contact_url 請填專案或說明網址，不要填 e-mail 或個人資料。
+  product: yolab-web-watch
+  contact_url: https://github.com/Yakitori197/yolab-web-watch
+
+defaults:
+  respect_robots: true        # 遵守 robots.txt（強烈建議保持 true）
+  timeout_s: 15               # 單次請求逾時秒數
+  retries: 3                  # 429／5xx／連線錯誤最多重試次數（指數退避）
+  backoff_base_s: 1.0
+  max_retry_after_s: 120      # 網站要求等待超過這個秒數就放棄本次執行
+  max_pages: 5                # 每個來源最多翻幾頁
+  max_bytes: 5000000          # 單一回應大小上限
+  per_host:                   # 每個主機的預設禮貌限制
+    rate_per_s: 0.5           # 每秒最多 0.5 個請求（也就是至少間隔 2 秒）
+    max_concurrency: 2
+
+# 個別主機可以設得更保守（不能超過每秒 5 個請求）
+hosts:
+  shop.example.com: { rate_per_s: 0.2, max_concurrency: 1 }
+
+network:
+  allow_loopback: false       # 只有示範與測試才開；私有網段無論如何都不能開
+
+storage:
+  path: .yww/state.db         # 相對於本設定檔的位置
+  keep_snapshots: 30          # 每個來源保留最近幾份快照
+
+notify:
+  on_first_run: false         # 第一次執行只建立基準，不通知
+  max_items: 20               # 每則通知最多列幾筆變動
+  # 憑證只從環境變數讀取。這裡填的是「環境變數名稱」，不是憑證本身。
+  discord:
+    enabled: false
+    webhook_env: YWW_DISCORD_WEBHOOK
+  line:
+    enabled: false
+    token_env: YWW_LINE_TOKEN   # LINE Messaging API 的 channel access token
+    to_env: YWW_LINE_TO         # 接收者的 userId 或 groupId
+
+sources:
+  - name: example-shop                      # a-z、0-9、- 或 _
+    url: https://shop.example.com/products  # 示意網址，請換成你有權擷取的頁面
+    interval: 1h                            # 最短 60 秒；可寫 90、30m、1h、1d
+    items: "ul.products > li"               # 每一筆資料的容器（CSS selector）
+    key: [sku]                              # 比對用主鍵，可多個欄位
+    title_field: name                       # 通知中顯示的名稱（選填）
+    fields:
+      sku:   { selector: ".sku", required: true, label: 品號 }
+      name:  { selector: ".name", label: 品名 }
+      price: { selector: ".price", type: decimal, label: 價格 }   # 取出數字：NT$ 1,290 → 1290
+      stock: { selector: ".stock", attr: data-qty, type: int, label: 庫存 }
+      sale:  { selector: ".badge", type: bool, label: 特價 }      # 有貨／缺貨、是／否 等
+    next_page: "a.next"                     # 下一頁連結（選填）
+    max_pages: 3                            # 覆寫 defaults.max_pages（選填）
+    encoding: auto                          # auto 或 utf-8、big5、cp950…
+    ignore_fields: []                       # 比對時忽略的欄位（例如會一直變的時間戳）
+    allow_empty: false                      # 抓到 0 筆時視為失敗，避免誤報全部刪除
+    notify: true
