@@ -41,7 +41,7 @@ cd yolab-web-watch
 py -3.12 -m venv .venv
 .venv\Scripts\python -m pip install --require-hashes -r requirements-dev.lock
 .venv\Scripts\python -m pip install --no-deps --no-build-isolation -e .
-.venv\Scripts\yolab-web-watch demo
+.venv\Scripts\python -m yolab_web_watch demo
 ```
 
 **Linux / macOS**
@@ -52,7 +52,7 @@ cd yolab-web-watch
 python3.12 -m venv .venv
 .venv/bin/python -m pip install --require-hashes -r requirements-dev.lock
 .venv/bin/python -m pip install --no-deps --no-build-isolation -e .
-.venv/bin/yolab-web-watch demo
+.venv/bin/python -m yolab_web_watch demo
 ```
 
 `demo` 會在 127.0.0.1 啟動內附的靜態示範網站（虛構的茶舖商品頁與 Big5 編碼公告頁），依序示範：
@@ -60,12 +60,15 @@ python3.12 -m venv .venv
 示範資料留在 `demo-output/`，之後可以繼續試：
 
 ```powershell
-.venv\Scripts\yolab-web-watch -c demo-output\demo.yaml history --source demo-shop
-.venv\Scripts\yolab-web-watch -c demo-output\demo.yaml diff --source demo-shop --from 1
-.venv\Scripts\yolab-web-watch -c demo-output\demo.yaml export --source demo-shop --format csv
+.venv\Scripts\python -m yolab_web_watch -c demo-output\demo.yaml history --source demo-shop
+.venv\Scripts\python -m yolab_web_watch -c demo-output\demo.yaml diff --source demo-shop --from 1
+.venv\Scripts\python -m yolab_web_watch -c demo-output\demo.yaml export --source demo-shop --format csv
 ```
 
 （Linux／macOS 把 `.venv\Scripts\` 換成 `.venv/bin/`、`\` 換成 `/`。）
+
+安裝後也會有 `yolab-web-watch` 指令，下文以它代表 `python -m yolab_web_watch`。
+若電腦的應用程式控制原則封鎖 pip 產生的 `yolab-web-watch.exe`，請一律改用 `python -m yolab_web_watch`。
 
 ### 指令
 
@@ -207,7 +210,7 @@ cd yolab-web-watch
 python3.12 -m venv .venv            # Windows: py -3.12 -m venv .venv
 .venv/bin/python -m pip install --require-hashes -r requirements-dev.lock
 .venv/bin/python -m pip install --no-deps --no-build-isolation -e .
-.venv/bin/yolab-web-watch demo      # Windows: .venv\Scripts\yolab-web-watch demo
+.venv/bin/python -m yolab_web_watch demo   # Windows: .venv\Scripts\python -m yolab_web_watch demo
 ```
 
 The demo serves a bundled static site (a fictional tea shop plus a Big5-encoded notice page) on
