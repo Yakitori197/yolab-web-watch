@@ -129,14 +129,27 @@ def is_due(store: Store, source: SourceSpec, now: datetime) -> tuple[bool, datet
     return now >= next_due, next_due
 
 
-async def _run_one(
-    fetcher: Fetcher, loaded: LoadedConfig, store: Store, source: SourceSpec, now: datetime
-) -> SourceOutcome:
-    config = loaded.config
+async def _collect_safe(
+    fetcher: Fetcher, config: Config, source: SourceSpec
+) -> _Collected | FetchError | ParseError:
     try:
-        got = await collect(fetcher, config, source)
+        return await collect(fetcher, config, source)
     except (FetchError, ParseError) as exc:
-        detail = REDACTOR(str(exc))
+        return exc
+
+
+def _finish(
+    loaded: LoadedConfig,
+    store: Store,
+    source: SourceSpec,
+    got: _Collected | FetchError | ParseError,
+    now: datetime,
+) -> SourceOutcome:
+    """Store and diff one source. Runs sequentially, in config order, so
+    snapshot ids are deterministic even though fetching is concurrent."""
+    config = loaded.config
+    if isinstance(got, FetchError | ParseError):
+        detail = REDACTOR(str(got))
         store.record_attempt(source.name, ok=False, status="failed", error=detail, at=now)
         return SourceOutcome(source.name, "failed", detail)
 
@@ -208,14 +221,14 @@ async def run_async(
             due.append(source)
         else:
             outcomes[source.name] = SourceOutcome(
-                source.name, "skipped", "not due yet", next_due=next_due
+                source.name, "skipped", "尚未到期", next_due=next_due
             )
     async with build_fetcher(
         config, store, transport=transport, resolver=resolver, sleep=sleep
     ) as fetcher:
-        results = await asyncio.gather(*(_run_one(fetcher, loaded, store, s, now) for s in due))
-    for result in results:
-        outcomes[result.name] = result
+        collected = await asyncio.gather(*(_collect_safe(fetcher, config, s) for s in due))
+    for source, got in zip(due, collected, strict=True):
+        outcomes[source.name] = _finish(loaded, store, source, got, now)
     return [outcomes[s.name] for s in sources]
 
 
