@@ -5,7 +5,7 @@
 
 ## 狀態
 - 第一版功能、繁中 CLI（使用者已確認定案）、測試、文件、Dockerfile、CI 都已在本機 `main` 完成並 commit。
-- **未建立 GitHub repo、未 push**；CI 從未在 GitHub 上執行。
+- 已 push 到 https://github.com/Yakitori197/yolab-web-watch （`main`）。CI Run #1 全部通過：test（Windows／Ubuntu × 3.12／3.13，各 138 passed、覆蓋率 97%）、pip-audit、Docker 建置＋離線 smoke。
 
 ## 已驗證（本機 Windows、Python 3.12.0）
 - ruff、ruff format、pyright strict：0 錯誤。
@@ -15,7 +15,7 @@
 - 從乾淨 clone 照 README 快速開始執行：通過。
 
 ## 未驗證
-- Docker 映像（本機 Docker 引擎因 Virtual Machine Platform 未啟用而無法啟動）、Python 3.13、Linux、GitHub Actions。
+- 本機 Docker（引擎因 Virtual Machine Platform 未啟用而無法啟動；映像已由 CI 驗證）、macOS。
 - 真實 Discord／LINE 發送、真實網站擷取、排程註冊。
 
 ## 重要決策
@@ -26,8 +26,8 @@
 - 擷取並行、存檔依設定順序，快照編號固定。
 
 ## 下一步（需使用者授權）
-1. 建立 GitHub repo 並 push，確認 CI 三個 job。
-2. 視需要以測試憑證驗證 `run --send`。
+1. 視需要以測試憑證驗證 `run --send`。
+2. 可加 CI badge；actions 版本升級以消除 Node.js 20 棄用警告。
 
 ## 重現指令
 ```powershell
