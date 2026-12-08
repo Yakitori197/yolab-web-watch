@@ -1,0 +1,36 @@
+# Offline demo config. `yolab-web-watch demo` fills in {base_url} with the
+# address of the bundled local server; nothing here reaches the internet.
+version: 1
+defaults:
+  per_host: { rate_per_s: 0.5, max_concurrency: 2 }
+  max_pages: 5
+hosts:
+  # The demo server is local, so it may go faster than a real site should.
+  127.0.0.1: { rate_per_s: 5, max_concurrency: 2 }
+network:
+  allow_loopback: true          # demo/test only — never for real sources
+storage:
+  path: state.db
+sources:
+  - name: demo-shop
+    url: "{base_url}/products.html"
+    interval: 1h
+    items: "ul.products > li.product"
+    key: [sku]
+    title_field: name
+    fields:
+      sku:   { selector: ".sku", required: true, label: 品號 }
+      name:  { selector: ".name", label: 品名 }
+      price: { selector: ".price", type: decimal, label: 價格 }
+      stock: { selector: ".stock", attr: data-qty, type: int, label: 庫存 }
+    next_page: "a.next"
+  - name: demo-notices
+    url: "{base_url}/notices.big5.html"
+    interval: 1h
+    items: "table.notices tr.notice"
+    key: [id]
+    title_field: title
+    fields:
+      id:    { selector: ".id", required: true, label: 編號 }
+      date:  { selector: ".date", label: 日期 }
+      title: { selector: ".title", label: 標題 }

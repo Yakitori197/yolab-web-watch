@@ -1,0 +1,92 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "yolab-web-watch"
+version = "0.1.0"
+description = "Polite web data extraction, change detection and notifications (robots.txt, rate limits, conditional requests)"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12"
+authors = [{ name = "YoLab" }]
+keywords = ["scraping", "change-detection", "monitoring", "robots-txt", "discord", "line"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Typing :: Typed",
+]
+# Ranges here, exact pins (with hashes) in requirements.lock / requirements-dev.lock.
+dependencies = [
+    "httpx>=0.28,<1",
+    "beautifulsoup4>=4.13,<5",
+    "protego>=0.4,<1",
+    "pyyaml>=6.0.2,<7",
+    "pydantic>=2.9,<3",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3,<10",
+    "pytest-cov>=6,<8",
+    "ruff>=0.9,<1",
+    "pyright>=1.1.400,<2",
+    "types-PyYAML>=6.0.12",
+    "pip-audit>=2.7,<3",
+    "pip-tools>=7.4,<8",
+    "hatchling>=1.26,<2",
+    "editables>=0.5,<1",
+]
+
+[project.scripts]
+yolab-web-watch = "yolab_web_watch.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/Yakitori197/yolab-web-watch"
+Repository = "https://github.com/Yakitori197/yolab-web-watch"
+Issues = "https://github.com/Yakitori197/yolab-web-watch/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/yolab_web_watch"]
+
+[tool.hatch.build.targets.sdist]
+include = ["/src", "/tests", "/README.md", "/LICENSE", "/CHANGELOG.md"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "UP", "B", "C4", "SIM", "S", "RUF"]
+ignore = ["E501", "RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S104", "S105", "S106", "S108", "S311"]
+
+[tool.pyright]
+include = ["src"]
+pythonVersion = "3.12"
+typeCheckingMode = "strict"
+venvPath = "."
+venv = ".venv"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+filterwarnings = ["error"]
+
+[tool.coverage.run]
+source = ["yolab_web_watch"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+fail_under = 90
+exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError", "if __name__ == .__main__.:"]
