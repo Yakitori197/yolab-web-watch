@@ -48,18 +48,18 @@ def convert(raw: str | None, kind: str) -> tuple[Value, str | None]:
             return True, None
         if lowered in _FALSE:
             return False, None
-        return None, f"cannot read {raw!r} as bool"
+        return None, f"{raw!r} 無法判讀為是／否"
     match = _NUMBER_RE.search(raw)
     if not match:
-        return None, f"no number in {raw!r}"
+        return None, f"{raw!r} 裡沒有數字"
     digits = match.group(0).replace(",", "")
     if kind == "int":
         try:
             number = Decimal(digits)
         except InvalidOperation:  # pragma: no cover - the regex only admits numbers
-            return None, f"cannot read {raw!r} as int"
+            return None, f"{raw!r} 無法判讀為整數"
         if number != number.to_integral_value():
-            return None, f"{raw!r} is not a whole number"
+            return None, f"{raw!r} 不是整數"
         return int(number), None
     # decimal: stored as a canonical string so 1290 == 1290.00
     number = Decimal(digits)
@@ -93,16 +93,16 @@ def parse_page(html: str, source: SourceSpec, page_url: str) -> PageResult:
             raw = extract_field(item, spec)
             if raw is None or raw == "":
                 if spec.required or name in source.key:
-                    skip_reason = f"item {index}: required field {name!r} not found"
+                    skip_reason = f"第 {index} 項：找不到必填欄位 {name}"
                     break
                 record[name] = None
                 continue
             value, problem = convert(raw, spec.type)
             if problem:
-                warnings.append(f"item {index}, field {name!r}: {problem}")
+                warnings.append(f"第 {index} 項的 {name} 欄位：{problem}")
             record[name] = value
         if skip_reason:
-            warnings.append(skip_reason + " (item skipped)")
+            warnings.append(skip_reason + "，已略過此項")
             continue
         records.append(record)
 
@@ -127,7 +127,7 @@ def dedupe(records: list[Record], key_fields: list[str]) -> tuple[dict[str, Reco
     for record in records:
         key = record_key(record, key_fields)
         if key in indexed:
-            warnings.append(f"duplicate key {display_key(key)}: later occurrence ignored")
+            warnings.append(f"主鍵 {display_key(key)} 重複，只保留第一筆")
             continue
         indexed[key] = record
     return indexed, warnings

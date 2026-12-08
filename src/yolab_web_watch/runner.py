@@ -95,27 +95,27 @@ async def collect(fetcher: Fetcher, config: Config, source: SourceSpec) -> _Coll
     pages = cached = 0
     while url is not None and pages < limit:
         if url in visited:
-            warnings.append(f"pagination loop at {url}; stopped")
+            warnings.append(f"分頁回到已擷取的網址 {url}，停止翻頁")
             break
         visited.add(url)
         result = await fetcher.fetch(url, respect_robots=config.respects_robots(source))
         text, encoding = decode(result.body, result.content_type, source.encoding)
         if encoding.endswith("(lossy)"):
-            warnings.append(f"page {pages + 1}: encoding unknown, decoded as UTF-8 with losses")
+            warnings.append(f"第 {pages + 1} 頁：無法判斷編碼，以 UTF-8 解碼，可能有缺字")
         page = parse_page(text, source, result.final_url)
         pages += 1
         cached += int(result.from_cache)
         records.extend(page.records)
-        warnings.extend(f"page {pages}: {w}" for w in page.warnings)
+        warnings.extend(f"第 {pages} 頁：{w}" for w in page.warnings)
         url = page.next_url
     if url is not None and pages >= limit:
-        warnings.append(f"stopped after max_pages={limit}; later pages not fetched")
+        warnings.append(f"已達頁數上限 max_pages={limit}，之後的頁面沒有擷取")
     if not records and not source.allow_empty:
         # Never store an empty snapshot by accident: it would report every
         # existing record as removed.
         raise ParseError(
-            f"no records found (items selector {source.items!r} matched nothing usable); "
-            "set allow_empty: true if an empty list is legitimate"
+            f"找不到任何資料（items 選擇器 {source.items!r} 沒有對到可用的項目），"
+            "本次不儲存快照；若清單本來就可能是空的，請設定 allow_empty: true"
         )
     keyed, dup_warnings = dedupe(records, source.key)
     return _Collected(keyed, pages, cached, warnings + dup_warnings)

@@ -68,18 +68,18 @@ def test_blocks_internal_and_bad_urls(url: str) -> None:
 def test_hostname_resolving_to_private_is_blocked() -> None:
     # One public and one private answer: any internal address blocks the URL.
     policy = NetworkPolicy(resolver=resolver_for("93.184.216.34", "10.0.0.7"))
-    with pytest.raises(BlockedAddressError, match="private"):
+    with pytest.raises(BlockedAddressError, match="私有網段"):
         run_async(policy.check("https://intranet.example/"))
 
 
 def test_loopback_only_when_explicitly_allowed() -> None:
     strict = NetworkPolicy(resolver=resolver_for("127.0.0.1"))
-    with pytest.raises(BlockedAddressError, match="allow_loopback is off"):
+    with pytest.raises(BlockedAddressError, match="allow_loopback 未開啟"):
         run_async(strict.check("http://localhost:8000/"))
     relaxed = NetworkPolicy(allow_loopback=True, resolver=resolver_for("127.0.0.1"))
     run_async(relaxed.check("http://localhost:8000/"))
     # allow_loopback never opens private ranges
-    with pytest.raises(BlockedAddressError, match="private"):
+    with pytest.raises(BlockedAddressError, match="私有網段"):
         run_async(relaxed.check("http://192.168.0.10/"))
 
 
@@ -87,9 +87,9 @@ def test_resolution_failures_are_blocked() -> None:
     async def fail(host: str, port: int) -> list[str]:
         raise OSError("no such host")
 
-    with pytest.raises(BlockedAddressError, match="cannot resolve"):
+    with pytest.raises(BlockedAddressError, match="無法解析"):
         run_async(NetworkPolicy(resolver=fail).check("https://nowhere.example/"))
-    with pytest.raises(BlockedAddressError, match="did not resolve"):
+    with pytest.raises(BlockedAddressError, match="沒有解析出"):
         run_async(NetworkPolicy(resolver=resolver_for()).check("https://empty.example/"))
 
 

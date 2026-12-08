@@ -51,7 +51,7 @@ def _title(change: Change, source: SourceSpec) -> str:
     if source.title_field:
         title = change.record.get(source.title_field)
         if title not in (None, "") and str(title) != change.label:
-            return f"{_fmt(title)} ({key})"
+            return f"{_fmt(title)}（{key}）"
     return key
 
 
@@ -164,15 +164,15 @@ class Notifier:
         if not send:
             return [Delivery("console", "dry-run")]
         if not self.channels():
-            return [Delivery("console", "skipped", "no channel enabled in notify config")]
+            return [Delivery("console", "skipped", "設定檔沒有啟用任何通知管道")]
         results: list[Delivery] = []
         for channel in self.channels():
             try:
                 count = self._discord(message) if channel == "discord" else self._line(message)
-                results.append(Delivery(channel, "sent", f"{count} message(s)"))
+                results.append(Delivery(channel, "sent", f"{count} 則訊息"))
             except NotifyError as exc:
                 detail = self._redact(str(exc))
-                log.error("%s notification failed: %s", channel, detail)
+                log.error("%s 通知失敗：%s", channel, detail)
                 results.append(Delivery(channel, "failed", detail))
         return results
 
@@ -182,7 +182,7 @@ class Notifier:
     def _require(self, name: str) -> str:
         value = self._env.get(name, "").strip()
         if not value:
-            raise NotifyError(f"environment variable {name} is not set")
+            raise NotifyError(f"沒有設定環境變數 {name}")
         return value
 
     def _discord(self, message: str) -> int:
@@ -194,7 +194,7 @@ class Notifier:
             or not parts.path.startswith("/api/webhooks/")
         ):
             raise NotifyError(
-                f"{self.spec.discord.webhook_env} is not a https://discord.com/api/webhooks/ URL"
+                f"{self.spec.discord.webhook_env} 不是 https://discord.com/api/webhooks/ 開頭的網址"
             )
         chunks = split_message(message, DISCORD_LIMIT)
         with self._client() as client:
@@ -207,9 +207,9 @@ class Notifier:
                 try:
                     response = client.post(url, json=payload)
                 except httpx.HTTPError as exc:
-                    raise NotifyError(f"Discord request failed: {type(exc).__name__}") from None
+                    raise NotifyError(f"Discord 請求失敗（{type(exc).__name__}）") from None
                 if response.status_code >= 300:
-                    raise NotifyError(f"Discord returned HTTP {response.status_code}")
+                    raise NotifyError(f"Discord 回應 HTTP {response.status_code}")
         return len(chunks)
 
     def _line(self, message: str) -> int:
@@ -230,7 +230,7 @@ class Notifier:
                 try:
                     response = client.post(LINE_PUSH_URL, json=payload, headers=headers)
                 except httpx.HTTPError as exc:
-                    raise NotifyError(f"LINE request failed: {type(exc).__name__}") from None
+                    raise NotifyError(f"LINE 請求失敗（{type(exc).__name__}）") from None
                 if response.status_code >= 300:
-                    raise NotifyError(f"LINE returned HTTP {response.status_code}")
+                    raise NotifyError(f"LINE 回應 HTTP {response.status_code}")
         return len(chunks)

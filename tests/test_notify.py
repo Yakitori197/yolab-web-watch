@@ -53,9 +53,9 @@ def test_message_format() -> None:
     message = build_message(source(), sample_diff(), max_items=20)
     assert message.splitlines() == [
         "[yolab-web-watch] shop：變動 1、新增 1、刪除 1",
-        "~ 烏龍茶 (T1)：價格 450 → 399",
-        "+ 茶盤 (T3)：價格 950",
-        "- 陶壺 (T2)",
+        "~ 烏龍茶（T1）：價格 450 → 399",
+        "+ 茶盤（T3）：價格 950",
+        "- 陶壺（T2）",
     ]
 
 
@@ -133,21 +133,21 @@ def test_line_batches_at_most_five_messages() -> None:
 
     notifier = Notifier(spec(line=True), env=ENV, transport=httpx.MockTransport(handler))
     text = "\n".join(["x" * 4999] * 7)
-    assert notifier.deliver(text, send=True)[0].detail == "7 message(s)"
+    assert notifier.deliver(text, send=True)[0].detail == "7 則訊息"
     assert seen == [5, 2]
 
 
 @pytest.mark.parametrize(
     ("env", "message"),
     [
-        ({}, "YWW_DISCORD_WEBHOOK is not set"),
+        ({}, "沒有設定環境變數 YWW_DISCORD_WEBHOOK"),
         (
             {"YWW_DISCORD_WEBHOOK": "https://evil.example/api/webhooks/1/x"},
-            "is not a https://discord.com",
+            "不是 https://discord.com",
         ),
         (
             {"YWW_DISCORD_WEBHOOK": "http://discord.com/api/webhooks/1/x"},
-            "is not a https://discord.com",
+            "不是 https://discord.com",
         ),
     ],
 )
@@ -172,7 +172,7 @@ def test_http_errors_never_leak_credentials(caplog: pytest.LogCaptureFixture) ->
     everything = caplog.text + " ".join(d.detail for d in results)
     for secret in (WEBHOOK, "SuperSecretWebhookToken", LINE_TOKEN, LINE_TO):
         assert secret not in everything
-    assert "LINE returned HTTP 401" in everything
+    assert "LINE 回應 HTTP 401" in everything
 
 
 def test_redactor_masks_known_and_shaped_secrets() -> None:

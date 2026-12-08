@@ -33,6 +33,18 @@ _EXTRA_BLOCKED = [
 ]
 
 
+REASONS = {
+    "loopback": "本機迴路位址",
+    "private": "私有網段",
+    "link-local": "鏈路本地位址",
+    "site-local": "站點本地位址",
+    "multicast": "群播位址",
+    "reserved": "保留位址",
+    "unspecified": "未指定位址",
+    "special-purpose": "特殊用途位址",
+}
+
+
 class BlockedAddressError(Exception):
     """The URL points at an address the policy does not allow."""
 
@@ -77,16 +89,16 @@ class NetworkPolicy:
     async def check(self, url: str) -> None:
         parts = urlsplit(url)
         if parts.scheme not in ("http", "https"):
-            raise BlockedAddressError(f"scheme {parts.scheme!r} is not allowed")
+            raise BlockedAddressError(f"不允許的通訊協定 {parts.scheme!r}")
         if parts.username or parts.password:
-            raise BlockedAddressError("URLs with credentials are not allowed")
+            raise BlockedAddressError("網址不能包含帳號密碼")
         host = parts.hostname
         if not host:
-            raise BlockedAddressError("URL has no host")
+            raise BlockedAddressError("網址缺少主機名稱")
         try:
             port = parts.port or (443 if parts.scheme == "https" else 80)
         except ValueError as exc:
-            raise BlockedAddressError(f"invalid port in {url!r}") from exc
+            raise BlockedAddressError(f"網址的連接埠無效：{url}") from exc
 
         addresses: list[IPAddress]
         try:
@@ -97,9 +109,9 @@ class NetworkPolicy:
             try:
                 resolved = await self._resolver(host, port)
             except OSError as exc:
-                raise BlockedAddressError(f"cannot resolve {host!r}: {exc}") from exc
+                raise BlockedAddressError(f"無法解析主機 {host}") from exc
             if not resolved:
-                raise BlockedAddressError(f"{host!r} did not resolve to any address")
+                raise BlockedAddressError(f"主機 {host} 沒有解析出任何位址")
             addresses = [ipaddress.ip_address(a.split("%", 1)[0]) for a in resolved]
 
         for address in addresses:
@@ -109,7 +121,6 @@ class NetworkPolicy:
             if reason == "loopback" and self.allow_loopback:
                 continue
             raise BlockedAddressError(
-                f"{host} resolves to {address} ({reason}); "
-                "internal addresses are blocked"
-                + ("" if reason != "loopback" else " (network.allow_loopback is off)")
+                f"{host} 解析為 {address}（{REASONS.get(reason, reason)}），不允許連到內部位址"
+                + ("" if reason != "loopback" else "；network.allow_loopback 未開啟")
             )

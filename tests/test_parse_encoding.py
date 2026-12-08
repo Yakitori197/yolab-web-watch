@@ -84,9 +84,9 @@ def test_parse_shop_fixture() -> None:
     assert first == {"sku": "A-1", "name": "綠茶 禮盒", "price": "1290", "stock": 5, "hot": True}
     # unparseable price → None + warning; missing optional field → None
     assert result.records[1]["price"] is None and result.records[1]["hot"] is None
-    assert any("no number" in w for w in result.warnings)
+    assert any("沒有數字" in w for w in result.warnings)
     # item without the key field is skipped
-    assert any("required field 'sku' not found" in w for w in result.warnings)
+    assert any("找不到必填欄位 sku" in w for w in result.warnings)
     assert len(result.records) == 3  # includes the duplicate, deduped later
     assert result.next_url == "https://shop.example/items?page=2"
 
@@ -115,14 +115,14 @@ def test_attribute_missing_and_list_attribute() -> None:
     ("raw", "kind", "value", "problem"),
     [
         ("NT$ 1,290", "int", 1290, None),
-        ("12.5", "int", None, "not a whole number"),
+        ("12.5", "int", None, "不是整數"),
         ("1,290.50 元", "decimal", "1290.5", None),
         ("1290.00", "decimal", "1290", None),
         ("-3", "decimal", "-3", None),
-        ("免費", "decimal", None, "no number"),
+        ("免費", "decimal", None, "沒有數字"),
         ("售完", "bool", False, None),
         ("Yes", "bool", True, None),
-        ("maybe", "bool", None, "as bool"),
+        ("maybe", "bool", None, "是／否"),
         ("text", "str", "text", None),
         (None, "int", None, None),
     ],

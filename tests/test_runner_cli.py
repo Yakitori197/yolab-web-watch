@@ -77,7 +77,7 @@ def test_selector_miss_fails_instead_of_deleting_everything(
         go(loaded, store, router, sleeper, now=T0)
         router.routes[URL] = [html("<html><div class='redesign'></div></html>")]
         [outcome] = go(loaded, store, router, sleeper, force=True)
-        assert outcome.failed and "no records found" in outcome.detail
+        assert outcome.failed and "找不到任何資料" in outcome.detail
         assert len(store.snapshots("shop")) == 1  # the bad run stored nothing
         state = store.source_state("shop")
         assert state is not None and state.last_success_at == T0
@@ -113,7 +113,7 @@ def test_pagination_max_pages_and_loops(tmp_path: Path, router: Router, sleeper:
     looping.add(URL, html(page(("A", "a", "1"), next_href=URL)))
     with Store(loop_cfg.db_path) as store:
         [outcome] = go(loop_cfg, store, looping, sleeper)
-    assert any("pagination loop" in w for w in outcome.warnings)
+    assert any("停止翻頁" in w for w in outcome.warnings)
 
 
 def test_private_target_is_blocked_by_default(
@@ -122,7 +122,7 @@ def test_private_target_is_blocked_by_default(
     loaded = make_config(tmp_path, sources=[source_dict(url="http://192.168.1.1/admin")])
     with Store(loaded.db_path) as store:
         [outcome] = go(loaded, store, router, sleeper)
-    assert outcome.failed and "private" in outcome.detail
+    assert outcome.failed and "私有網段" in outcome.detail
     assert router.requests == []
 
 
@@ -179,17 +179,17 @@ def test_cli_full_flow(live, tmp_path: Path, capsys: pytest.CaptureFixture[str])
     assert code == 0 and "demo-shop" in text and "allow_loopback" in text
 
     code, text = call("-c", c, "run")
-    assert code == 0 and "baseline" in text
+    assert code == 0 and "建立基準" in text
 
     code, text = call("-c", c, "run")
-    assert "skipped" in text and "--force" in text
+    assert "未到期" in text and "--force" in text
 
     for item in (SITE / "v2").iterdir():
         (stage / item.name).write_bytes(item.read_bytes())
     code, text = call("-c", c, "run", "--force")
     assert code == 0
-    assert "~ 有機烏龍茶 (TEA-001)：價格 450 → 399" in text
-    assert "dry-run, not sent" in text
+    assert "~ 有機烏龍茶（TEA-001）：價格 450 → 399" in text
+    assert "未送出" in text
 
     code, text = call("-c", c, "run", "--force", "--json")
     data = json.loads(text)
@@ -197,21 +197,21 @@ def test_cli_full_flow(live, tmp_path: Path, capsys: pytest.CaptureFixture[str])
     assert data[0]["cached_pages"] == 2
 
     code, text = call("-c", c, "diff", "--source", "demo-shop")
-    assert "changed 0" in text and "no differences" in text
+    assert "變動 0" in text and "沒有差異" in text
     with Store(cfg.parent / "state.db") as store:
         ids = [s.id for s in reversed(store.snapshots("demo-shop"))]
     first, changed = str(ids[0]), str(ids[1])
     code, text = call("-c", c, "diff", "--source", "demo-shop", "--from", first, "--to", changed)
-    assert "- 手作陶壺 (CUP-002)" in text
+    assert "- 手作陶壺（CUP-002）" in text
     code, text = call("-c", c, "diff", "--source", "demo-shop", "--from", first, "--format", "json")
     assert json.loads(text)["counts"] == {"added": 1, "removed": 1, "changed": 2}
 
     code, text = call("-c", c, "history")
-    assert "demo-notices" in text and "unchanged" in text
+    assert "demo-notices" in text and "無變動" in text
     code, text = call("-c", c, "history", "--source", "demo-shop", "--limit", "2")
     assert f"#{ids[-1]}" in text and f"#{first} " not in text
     code, text = call("-c", c, "history", "--source", "demo-shop")
-    assert "baseline" in text
+    assert "基準" in text
 
     code, text = call("-c", c, "export", "--source", "demo-shop", "--format", "json")
     assert {r["sku"] for r in json.loads(text)} >= {"TEA-001", "CUP-003"}
@@ -221,22 +221,22 @@ def test_cli_full_flow(live, tmp_path: Path, capsys: pytest.CaptureFixture[str])
     )
     raw = target.read_bytes()
     assert raw.startswith(b"\xef\xbb\xbf") and "手作陶壺".encode() in raw
-    assert "wrote 5 record(s)" in capsys.readouterr().err
+    assert "5 筆資料寫入" in capsys.readouterr().err
 
 
 def test_cli_errors(live, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:  # type: ignore[no-untyped-def]
     cfg, _ = live
     c = str(cfg)
     assert call("-c", str(tmp_path / "nope.yaml"), "run")[0] == 2
-    assert "not found" in capsys.readouterr().err
+    assert "找不到設定檔" in capsys.readouterr().err
     assert call("-c", c, "diff", "--source", "demo-shop")[0] == 2
-    assert "no snapshots yet" in capsys.readouterr().err
-    assert call("-c", c, "history", "--source", "demo-shop")[1].endswith("no snapshots yet\n")
-    assert call("-c", c, "history")[1].count("never run") == 2
+    assert "還沒有任何快照" in capsys.readouterr().err
+    assert call("-c", c, "history", "--source", "demo-shop")[1].endswith("還沒有任何快照\n")
+    assert call("-c", c, "history")[1].count("尚未執行") == 2
     assert call("-c", c, "export", "--source", "demo-shop")[0] == 2
     call("-c", c, "run", "--source", "demo-shop")
     assert call("-c", c, "diff", "--source", "demo-shop")[0] == 2
-    assert "needs two snapshots" in capsys.readouterr().err
+    assert "需要兩份快照" in capsys.readouterr().err
     assert call("-c", c, "diff", "--source", "demo-shop", "--to", "99")[0] == 2
     assert call("-c", c, "run", "--source", "missing")[0] == 2
 
@@ -249,16 +249,16 @@ def test_cli_run_failure_exit_code(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     code, text = call("-c", str(cfg), "-v", "run")
-    assert code == 1 and "failed" in text and "private" in text
+    assert code == 1 and "失敗" in text and "私有網段" in text
 
 
 def test_demo_command(tmp_path: Path) -> None:
     code, text = call("demo", "--workdir", str(tmp_path / "demo"))
     assert code == 0
-    assert "~ 阿里山金萱 (TEA-003)：庫存 0 → 8" in text
-    assert "+ 年末盤點，12/28 至 12/31 暫停出貨 (N-103)" in text  # Big5 page
-    assert "2 (2 cached)" in text
-    assert "refused: robots.txt disallows" in text
+    assert "~ 阿里山金萱（TEA-003）：庫存 0 → 8" in text
+    assert "+ 年末盤點，12/28 至 12/31 暫停出貨（N-103）" in text  # Big5 page
+    assert "2（2 頁沿用快取）" in text
+    assert "已拒絕：robots.txt 不允許擷取" in text
 
 
 def test_version_flag(capsys: pytest.CaptureFixture[str]) -> None:

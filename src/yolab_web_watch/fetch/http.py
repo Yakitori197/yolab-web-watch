@@ -180,14 +180,14 @@ class Fetcher:
             if response.status in (301, 302, 303, 307, 308):
                 location = response.headers.get("location")
                 if not location:
-                    raise FetchError(f"{current}: redirect without Location header")
+                    raise FetchError(f"{current}：重新導向缺少 Location 標頭")
                 nxt = urljoin(current, location)
                 log.debug("redirect %s -> %s", current, nxt)
                 current = nxt
                 continue
             if response.status == 304:
                 if cached is None:
-                    raise FetchError(f"{current}: got 304 without a cached copy")
+                    raise FetchError(f"{current}：收到 304，但本機沒有快取")
                 return FetchResult(
                     url, current, 304, cached.body, cached.content_type, True, attempts_total
                 )
@@ -208,8 +208,8 @@ class Fetcher:
                     False,
                     attempts_total,
                 )
-            raise FetchError(f"{current}: HTTP {response.status}")
-        raise FetchError(f"{url}: more than {MAX_REDIRECTS} redirects")
+            raise FetchError(f"{current}：HTTP {response.status}")
+        raise FetchError(f"{url}：重新導向超過 {MAX_REDIRECTS} 次")
 
     # -- internals --------------------------------------------------------
 
@@ -217,7 +217,7 @@ class Fetcher:
         try:
             await self.policy.check(url)
         except BlockedAddressError as exc:
-            raise FetchError(f"blocked: {exc}") from exc
+            raise FetchError(f"已封鎖：{exc}") from exc
 
     def _limiter(self, host: str) -> HostLimiter:
         host = host.lower()
@@ -243,7 +243,7 @@ class Fetcher:
                 if delay:
                     self._limiter(parts.hostname or "").slow_down(delay)
         if not robots.allowed(url, self.settings.robots_token):
-            raise RobotsDisallowedError(f"robots.txt disallows {url} ({robots.reason})")
+            raise RobotsDisallowedError(f"robots.txt 不允許擷取 {url}（{robots.reason}）")
 
     async def _load_robots(self, origin: str) -> _Robots:
         """Fetch and parse robots.txt, following RFC 9309 for failures.
@@ -263,16 +263,16 @@ class Fetcher:
                     continue
                 break
             else:
-                return _Robots(None, False, "robots.txt redirect loop")
+                return _Robots(None, False, "robots.txt 重新導向迴圈，視為全部禁止")
         except FetchError as exc:
-            log.warning("robots.txt for %s unavailable: %s", origin, exc)
-            return _Robots(None, False, "robots.txt unreachable")
+            log.warning("無法取得 %s 的 robots.txt：%s", origin, exc)
+            return _Robots(None, False, "robots.txt 無法取得，視為全部禁止")
         if 200 <= response.status < 300:
             text = response.body.decode("utf-8", errors="replace")
-            return _Robots(Protego.parse(text), True, "robots.txt rule")
+            return _Robots(Protego.parse(text), True, "robots.txt 規則")
         if 400 <= response.status < 500:
-            return _Robots(None, True, f"robots.txt HTTP {response.status}")
-        return _Robots(None, False, f"robots.txt HTTP {response.status}")
+            return _Robots(None, True, f"robots.txt 回應 HTTP {response.status}")
+        return _Robots(None, False, f"robots.txt 回應 HTTP {response.status}，視為全部禁止")
 
     async def _request(
         self, url: str, headers: dict[str, str], max_bytes: int
@@ -288,7 +288,7 @@ class Fetcher:
                 async with limiter.slot():
                     response = await self._send(url, headers, max_bytes)
             except httpx.TransportError as exc:
-                error = f"{type(exc).__name__}: {exc}" if str(exc) else type(exc).__name__
+                error = _transport_error(exc)
             else:
                 if response.status not in RETRY_STATUSES:
                     return response, attempt
@@ -296,17 +296,17 @@ class Fetcher:
                 delay = _retry_after(response.headers.get("retry-after"))
                 if delay is not None and delay > self.settings.max_retry_after_s:
                     raise FetchError(
-                        f"{url}: {error}, Retry-After {delay:.0f}s exceeds "
-                        f"max_retry_after_s ({self.settings.max_retry_after_s:.0f}s)"
+                        f"{url}：{error}，Retry-After 要求等待 {delay:.0f} 秒，"
+                        f"超過 max_retry_after_s（{self.settings.max_retry_after_s:.0f} 秒）"
                     )
             if attempt > self.settings.retries:
-                raise FetchError(f"{url}: {error} (gave up after {attempt} attempts)")
+                raise FetchError(f"{url}：{error}（嘗試 {attempt} 次後放棄）")
             if delay is None:
                 base = self.settings.backoff_base_s * (2 ** (attempt - 1))
                 wait = base + self._rng.uniform(0, base / 2)
             else:
                 wait = delay
-            log.info("%s: %s, retry %d in %.1fs", url, error, attempt, wait)
+            log.info("%s：%s，%.1f 秒後第 %d 次重試", url, error, wait, attempt)
             await self._sleep(wait)
 
     async def _send(self, url: str, headers: dict[str, str], max_bytes: int) -> _Response:
@@ -316,9 +316,17 @@ class Fetcher:
             async for chunk in response.aiter_bytes():
                 size += len(chunk)
                 if size > max_bytes:
-                    raise FetchError(f"{url}: response larger than {max_bytes} bytes")
+                    raise FetchError(f"{url}：回應超過 {max_bytes} 位元組上限")
                 chunks.append(chunk)
             return _Response(response.status_code, response.headers, b"".join(chunks))
+
+
+def _transport_error(exc: httpx.TransportError) -> str:
+    if isinstance(exc, httpx.TimeoutException):
+        return "連線逾時"
+    if isinstance(exc, httpx.ConnectError):
+        return "無法連線"
+    return f"網路錯誤（{type(exc).__name__}）"
 
 
 def _retry_after(value: str | None) -> float | None:

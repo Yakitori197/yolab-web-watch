@@ -61,7 +61,7 @@ def test_robots_disallow_means_page_is_never_requested(router: Router, sleeper: 
         f"{BASE}/robots.txt",
         httpx.Response(200, text="User-agent: yolab-web-watch\nDisallow: /private\n"),
     )
-    with pytest.raises(RobotsDisallowedError, match="disallows"):
+    with pytest.raises(RobotsDisallowedError, match="不允許擷取"):
         fetch(fetcher(router, sleeper), f"{BASE}/private/list")
     assert router.urls() == [f"{BASE}/robots.txt"]
 
@@ -100,7 +100,7 @@ def test_robots_unreachable_disallows(router: Router, sleeper: Sleeper) -> None:
         raise httpx.ConnectError("refused", request=request)
 
     router.add(f"{BASE}/robots.txt", boom)
-    with pytest.raises(RobotsDisallowedError, match="unreachable"):
+    with pytest.raises(RobotsDisallowedError, match="無法取得"):
         fetch(fetcher(router, sleeper, retries=0), f"{BASE}/x")
 
 
@@ -123,7 +123,7 @@ def test_robots_redirect_is_followed_and_cached(router: Router, sleeper: Sleeper
 
 def test_robots_redirect_loop_disallows(router: Router, sleeper: Sleeper) -> None:
     router.add(f"{BASE}/robots.txt", httpx.Response(302, headers={"location": "/robots.txt"}))
-    with pytest.raises(RobotsDisallowedError, match="loop"):
+    with pytest.raises(RobotsDisallowedError, match="迴圈"):
         fetch(fetcher(router, sleeper), f"{BASE}/x")
 
 
@@ -152,14 +152,14 @@ def test_429_with_retry_after_is_retried(router: Router, sleeper: Sleeper) -> No
 def test_retry_after_beyond_ceiling_gives_up(router: Router, sleeper: Sleeper) -> None:
     router.add(f"{BASE}/robots.txt", ROBOTS_OK)
     router.add(f"{BASE}/x", httpx.Response(503, headers={"retry-after": "3600"}))
-    with pytest.raises(FetchError, match="exceeds max_retry_after_s"):
+    with pytest.raises(FetchError, match="超過 max_retry_after_s"):
         fetch(fetcher(router, sleeper, max_retry_after_s=60), f"{BASE}/x")
 
 
 def test_5xx_uses_exponential_backoff_then_gives_up(router: Router, sleeper: Sleeper) -> None:
     router.add(f"{BASE}/robots.txt", ROBOTS_OK)
     router.add(f"{BASE}/x", httpx.Response(502))
-    with pytest.raises(FetchError, match=r"HTTP 502 \(gave up after 4 attempts\)"):
+    with pytest.raises(FetchError, match="HTTP 502（嘗試 4 次後放棄）"):
         fetch(fetcher(router, sleeper), f"{BASE}/x")
     backoffs = [s for s in sleeper.calls if s >= 1]
     assert len(backoffs) == 3
@@ -214,7 +214,7 @@ def test_conditional_request_and_304_reuses_cache(router: Router, sleeper: Sleep
 
 def test_304_without_cache_is_an_error(router: Router, sleeper: Sleeper) -> None:
     router.add(f"{BASE}/robots.txt", ROBOTS_OK).add(f"{BASE}/x", httpx.Response(304))
-    with pytest.raises(FetchError, match="304 without a cached copy"):
+    with pytest.raises(FetchError, match="本機沒有快取"):
         fetch(fetcher(router, sleeper), f"{BASE}/x")
 
 
@@ -224,7 +224,7 @@ def test_redirect_to_internal_address_is_blocked(router: Router, sleeper: Sleepe
         f"{BASE}/go",
         httpx.Response(302, headers={"location": "http://169.254.169.254/latest/meta-data"}),
     )
-    with pytest.raises(FetchError, match="blocked"):
+    with pytest.raises(FetchError, match="已封鎖"):
         fetch(fetcher(router, sleeper), f"{BASE}/go")
     assert not any("169.254" in u for u in router.urls())
 
@@ -239,18 +239,18 @@ def test_redirects_followed_and_limited(router: Router, sleeper: Sleeper) -> Non
     loop = Router()
     loop.add(f"{BASE}/robots.txt", ROBOTS_OK)
     loop.add(f"{BASE}/l", httpx.Response(302, headers={"location": "/l"}))
-    with pytest.raises(FetchError, match="more than 5 redirects"):
+    with pytest.raises(FetchError, match="超過 5 次"):
         fetch(fetcher(loop, sleeper), f"{BASE}/l")
 
     bare = Router()
     bare.add(f"{BASE}/robots.txt", ROBOTS_OK).add(f"{BASE}/n", httpx.Response(302))
-    with pytest.raises(FetchError, match="without Location"):
+    with pytest.raises(FetchError, match="缺少 Location"):
         fetch(fetcher(bare, sleeper), f"{BASE}/n")
 
 
 def test_oversized_response_is_rejected(router: Router, sleeper: Sleeper) -> None:
     router.add(f"{BASE}/robots.txt", ROBOTS_OK).add(f"{BASE}/big", html("x" * 20_000))
-    with pytest.raises(FetchError, match="larger than"):
+    with pytest.raises(FetchError, match="位元組上限"):
         fetch(fetcher(router, sleeper, max_bytes=10_000), f"{BASE}/big")
 
 

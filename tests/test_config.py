@@ -52,22 +52,22 @@ def test_parse_duration(value: object, seconds: int) -> None:
 
 @pytest.mark.parametrize("value", [True, "1w", "abc", 1.5])
 def test_parse_duration_rejects(value: object) -> None:
-    with pytest.raises(ValueError, match="duration"):
+    with pytest.raises(ValueError, match="時間長度"):
         parse_duration(value)
 
 
 @pytest.mark.parametrize(
     ("override", "message"),
     [
-        ({"url": "ftp://x.example/"}, "only http"),
-        ({"url": "https://user:pw@x.example/"}, "credentials"),
-        ({"url": "https:///nohost"}, "no host"),
-        ({"interval": 10}, "at least 60s"),
-        ({"key": ["nope"]}, "undefined field"),
-        ({"ignore_fields": ["sku"]}, "cannot be ignored"),
-        ({"title_field": "zzz"}, "undefined field"),
+        ({"url": "ftp://x.example/"}, "只支援 http"),
+        ({"url": "https://user:pw@x.example/"}, "帳號密碼"),
+        ({"url": "https:///nohost"}, "缺少主機"),
+        ({"interval": 10}, "至少要 60 秒"),
+        ({"key": ["nope"]}, "未定義的欄位"),
+        ({"ignore_fields": ["sku"]}, "不能列入 ignore_fields"),
+        ({"title_field": "zzz"}, "未定義的欄位"),
         ({"name": "Bad Name"}, "a-z"),
-        ({"encoding": "klingon"}, "unknown encoding"),
+        ({"encoding": "klingon"}, "不認得的編碼"),
         ({"surprise": 1}, "Extra inputs"),
     ],
 )
@@ -77,12 +77,12 @@ def test_source_validation_errors(override: dict[str, object], message: str) -> 
 
 
 def test_duplicate_source_names_rejected() -> None:
-    with pytest.raises(ValueError, match="duplicate source"):
+    with pytest.raises(ValueError, match="來源名稱重複"):
         Config.model_validate({"sources": [source_dict(), source_dict()]})
 
 
 def test_secret_value_instead_of_env_name_is_rejected() -> None:
-    with pytest.raises(ValueError, match="NAME of an environment variable"):
+    with pytest.raises(ValueError, match="環境變數的「名稱」"):
         Config.model_validate(
             {
                 "sources": [source_dict()],
@@ -92,7 +92,7 @@ def test_secret_value_instead_of_env_name_is_rejected() -> None:
 
 
 def test_user_agent_contact_must_not_be_email() -> None:
-    with pytest.raises(ValueError, match="without user info"):
+    with pytest.raises(ValueError, match="不能含帳號"):
         Config.model_validate(
             {"sources": [source_dict()], "user_agent": {"contact_url": "mailto:me@example.com"}}
         )
@@ -102,17 +102,17 @@ def test_user_agent_contact_must_not_be_email() -> None:
 
 
 def test_load_errors_are_config_errors(tmp_path: Path) -> None:
-    with pytest.raises(ConfigError, match="not found"):
+    with pytest.raises(ConfigError, match="找不到設定檔"):
         load_config(tmp_path / "missing.yaml")
-    with pytest.raises(ConfigError, match="invalid YAML"):
+    with pytest.raises(ConfigError, match="YAML 格式錯誤（第 1 行"):
         load_config(write(tmp_path, "a: [unclosed"))
-    with pytest.raises(ConfigError, match="mapping"):
+    with pytest.raises(ConfigError, match="對應表"):
         load_config(write(tmp_path, "- just\n- a list\n"))
     with pytest.raises(ConfigError, match=r"sources.0.url"):
         load_config(write(tmp_path, VALID.replace("https://shop", "gopher://shop")))
     bad = tmp_path / "bad.yaml"
     bad.write_bytes("name: 測試".encode("cp950"))
-    with pytest.raises(ConfigError, match="cannot read"):
+    with pytest.raises(ConfigError, match="必須是 UTF-8"):
         load_config(bad)
 
 

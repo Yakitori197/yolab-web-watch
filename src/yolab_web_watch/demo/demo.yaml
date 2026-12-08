@@ -1,14 +1,14 @@
-# Offline demo config. `yolab-web-watch demo` fills in {base_url} with the
-# address of the bundled local server; nothing here reaches the internet.
+# 離線示範設定。`yolab-web-watch demo` 會把 {base_url} 換成內附本機伺服器的位址，
+# 不會連到網際網路。
 version: 1
 defaults:
   per_host: { rate_per_s: 0.5, max_concurrency: 2 }
   max_pages: 5
 hosts:
-  # The demo server is local, so it may go faster than a real site should.
+  # 示範伺服器在本機，所以速率可以比真實網站高。
   127.0.0.1: { rate_per_s: 5, max_concurrency: 2 }
 network:
-  allow_loopback: true          # demo/test only — never for real sources
+  allow_loopback: true          # 只限示範與測試，真實來源不要開
 storage:
   path: state.db
 sources:
