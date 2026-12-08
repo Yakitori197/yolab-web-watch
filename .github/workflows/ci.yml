@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHONUTF8: "1"
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+
+jobs:
+  test:
+    name: py${{ matrix.python }} / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: requirements-dev.lock
+
+      - name: Install (hash-locked)
+        run: |
+          python -m pip install --require-hashes -r requirements-dev.lock
+          python -m pip install --no-deps --no-build-isolation -e .
+          python -m pip check
+
+      - name: Lint
+        run: |
+          python -m ruff check src tests scripts
+          python -m ruff format --check src tests scripts
+
+      - name: Type check
+        run: python -m pyright
+
+      - name: Test with coverage (offline)
+        run: python -m pytest --cov --cov-report=term --cov-report=xml
+
+      - name: Offline demo smoke test
+        run: python scripts/smoke_demo.py
+
+  audit:
+    name: pip-audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pip-audit (hash-locked)
+        run: python -m pip install --require-hashes -r requirements-dev.lock
+      - name: Audit runtime and dev locks
+        run: |
+          python -m pip_audit --require-hashes --disable-pip -r requirements.lock
+          python -m pip_audit --require-hashes --disable-pip -r requirements-dev.lock
+
+  docker:
+    name: Docker build + offline smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build image (not pushed anywhere)
+        run: docker build -t yolab-web-watch:ci .
+      - name: Smoke test without network
+        run: python scripts/smoke_demo.py -- docker run --rm --network none yolab-web-watch:ci demo --workdir /tmp/demo

@@ -70,10 +70,15 @@ often than the shortest interval (e.g. every 15 minutes).
 映像的進入點就是 CLI，資料與設定放在掛載的 `/work`：
 
 ```sh
+docker build -t yolab-web-watch .
 docker run --rm \
+  --user "$(id -u):$(id -g)" \
   -v "$PWD:/work" \
   --env-file .env \
   yolab-web-watch -c /work/yww.yaml run --send
 ```
+
+`--user` 讓容器以你的帳號寫入掛載資料夾中的 SQLite 資料庫。
+離線試跑：`docker run --rm --network none yolab-web-watch demo --workdir /tmp/demo`。
 
 再用主機的 cron 或工作排程器定時執行這個指令。專案的 CI 只建置映像並跑離線 smoke test，沒有任何部署步驟。
